@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Developer Confessions Chat</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Georgia, "Times New Roman", serif;
+        color: #17211b;
+        background: #e7efe7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 85% 10%, #d5e4c9 0, transparent 30%),
+          #e7efe7;
+      }
+      main {
+        width: min(860px, 100%);
+        min-height: 100vh;
+        margin: auto;
+        padding: 48px 22px 28px;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        border-bottom: 2px solid #17211b;
+        padding-bottom: 22px;
+        margin-bottom: 22px;
+      }
+      .eyebrow {
+        color: #b24c35;
+        font:
+          700 12px/1.2 Arial,
+          sans-serif;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-size: clamp(36px, 7vw, 70px);
+        line-height: 0.95;
+        margin: 12px 0 8px;
+        max-width: 650px;
+        font-weight: 500;
+      }
+      .subtitle {
+        margin: 0;
+        color: #516056;
+        font:
+          15px/1.5 Arial,
+          sans-serif;
+      }
+      #chat {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 8px 0 24px;
+      }
+      .empty {
+        color: #6b776d;
+        font:
+          italic 18px/1.4 Georgia,
+          serif;
+        padding: 34px 0;
+      }
+      .message {
+        max-width: 76%;
+        padding: 15px 18px;
+        border: 1px solid #c4d0c2;
+        border-radius: 3px;
+        white-space: pre-wrap;
+        font:
+          16px/1.5 Arial,
+          sans-serif;
+        animation: appear 0.2s ease-out;
+      }
+      .user {
+        align-self: flex-end;
+        background: #17211b;
+        color: #f5f0e6;
+        border-color: #17211b;
+      }
+      .assistant {
+        align-self: flex-start;
+        background: #fffdf8;
+      }
+      form {
+        display: flex;
+        gap: 10px;
+        border-top: 1px solid #b8c6b8;
+        padding-top: 18px;
+      }
+      textarea {
+        flex: 1;
+        min-height: 56px;
+        resize: vertical;
+        border: 1px solid #89988b;
+        border-radius: 3px;
+        padding: 15px;
+        color: #17211b;
+        background: #fffdf8;
+        font:
+          16px Arial,
+          sans-serif;
+      }
+      button {
+        align-self: stretch;
+        border: 0;
+        border-radius: 3px;
+        padding: 0 22px;
+        background: #b24c35;
+        color: white;
+        cursor: pointer;
+        font:
+          700 14px Arial,
+          sans-serif;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      .error {
+        color: #9d2d22;
+        font:
+          14px Arial,
+          sans-serif;
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+          transform: translateY(5px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (max-width: 560px) {
+        main {
+          padding-top: 28px;
+        }
+        .message {
+          max-width: 90%;
+        }
+        form {
+          flex-direction: column;
+        }
+        button {
+          min-height: 48px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="eyebrow">Private room / 01</div>
+        <h1>Talk through the hard parts.</h1>
+        <p class="subtitle">
+          A context-aware AI companion for the bugs, deadlines, and questions
+          behind the work.
+        </p>
+      </header>
+      <section id="chat" aria-live="polite">
+        <div class="empty">
+          Start with a question. The conversation will remember where you began.
+        </div>
+      </section>
+      <form id="chat-form">
+        <textarea
+          id="message-input"
+          placeholder="Ask something about your code..."
+          aria-label="Your message"
+          required
+        ></textarea>
+        <button id="send-button" type="submit">Send</button>
+      </form>
+    </main>
+    <script>
+      const messages = [];
+      const chat = document.querySelector("#chat");
+      const form = document.querySelector("#chat-form");
+      const input = document.querySelector("#message-input");
+      const sendButton = document.querySelector("#send-button");
+
+      function renderMessage(role, content) {
+        const message = document.createElement("div");
+        message.className = `message ${role}`;
+        message.textContent = content;
+        chat.appendChild(message);
+        message.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const content = input.value.trim();
+        if (!content || sendButton.disabled) return;
+
+        chat.querySelector(".empty")?.remove();
+        messages.push({ role: "user", content });
+        renderMessage("user", content);
+        input.value = "";
+        sendButton.disabled = true;
+        sendButton.textContent = "Thinking...";
+
+        try {
+          const response = await fetch("http://localhost:3000/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ messages }),
+          });
+          const data = await response.json();
+          if (!response.ok)
+            throw new Error(data.error || "The chat request failed");
+
+          const assistantMessage = data.message;
+          messages.push({
+            role: "assistant",
+            content: assistantMessage.content,
+          });
+          renderMessage("assistant", assistantMessage.content);
+        } catch (error) {
+          const errorMessage = document.createElement("div");
+          errorMessage.className = "error";
+          errorMessage.textContent = error.message;
+          chat.appendChild(errorMessage);
+          messages.pop();
+        } finally {
+          sendButton.disabled = false;
+          sendButton.textContent = "Send";
+          input.focus();
+        }
+      });
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          form.requestSubmit();
+        }
+      });
+    </script>
+  </body>
+</html>
